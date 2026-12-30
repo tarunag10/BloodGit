@@ -1,0 +1,22 @@
+namespace blood_git
+
+test "JSON workflow case 1" {
+    let encoded = process_json("{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"tree\",\"declared\":2,\"available\":2}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+}
+
+test "JSON workflow case 2" {
+    let encoded = process_json("{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\"kind\":\"blob\",\"declared\":5,\"available\":5}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "invalid or duplicate object id"
+}
+
+test "JSON workflow case 3" {
+    let encoded = process_json("{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":4}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "length or budget"
+}
