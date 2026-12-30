@@ -35,3 +35,5 @@ The compiler is pre-alpha. Use reviewed mature external components for security-
 ## Native tracked file list (v0.3)
 
 `./app tracked /path/to/repo` uses the upstream Blood Git package to read the actual local Git index without shelling out to Git. Output includes tracked paths only. This command is read-only; status, history, and worktree mutations remain separate projects.
+
+The upstream Git package includes diff and walk FFI dependencies. The manifest explicitly grants the required upstream callback names; this CLI does not expose an arbitrary callback or command execution interface.
