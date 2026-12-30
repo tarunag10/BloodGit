@@ -1,0 +1,13 @@
+namespace blood_git
+
+pub fn object_admission(stored: u64, declared: u64, available: u64, limit: u64) -> bool {
+    declared == available && bloodworks.fits(stored, declared, limit)
+}
+
+pub fn bench_kernel(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    while b.step() {
+        if object_admission(count.black_box() % 2, 2, 2, 3) { count = count.wrapping_add(1) }
+    }
+    count
+}

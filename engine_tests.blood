@@ -1,0 +1,13 @@
+namespace blood_git
+
+test "contract case 1" {
+    assert object_admission(1, 2, 2, 3)
+}
+
+test "contract case 2" {
+    assert !object_admission(1, 2, 3, 4)
+}
+
+test "contract case 3" {
+    assert !object_admission(2, 3, 3, 4)
+}
