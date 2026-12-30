@@ -31,3 +31,7 @@ Run `blood bench` on the same pinned toolchain and hardware for repeated results
 Read-only local Git adapter, object decoding, graph and diff UI, worktrees and commit review.
 
 The compiler is pre-alpha. Use reviewed mature external components for security-sensitive networking, credentials and native sandboxing.
+
+## Native tracked file list (v0.3)
+
+`./app tracked /path/to/repo` uses the upstream Blood Git package to read the actual local Git index without shelling out to Git. Output includes tracked paths only. This command is read-only; status, history, and worktree mutations remain separate projects.

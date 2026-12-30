@@ -1,0 +1,14 @@
+namespace blood_git
+
+@derive(std.Json)
+pub struct Tracked {
+    pub ok: bool
+    pub error: str
+    pub paths: Vec<str>
+}
+pub fn tracked(path: str) -> Tracked needs { std.sys.Fs } {
+    let result = try git.index.tracked_under(path, git.index.Options.default())
+    let .Some(paths) = result.ok() else { return Tracked { ok: false, error: "could not read Git index", paths: [] } }
+    if paths.len() > 4096 { return Tracked { ok: false, error: "tracked path limit", paths: [] } }
+    Tracked { ok: true, error: "", paths: move paths }
+}
