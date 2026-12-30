@@ -1,7 +1,13 @@
 namespace blood_git
 
-pub fn main() -> u8 needs { std.sys.Stdio } {
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
     try {
+        let args = std.os.args()
+        if args.len() > 0 {
+            if args.len() != 2 || args[0] != "tracked" { return 2 }
+            std.sys.Stdio.write_out(std.json.encode(tracked(args[1])))?
+            return 0
+        }
         let text = std.sys.Stdio.read_all_bytes(1048576)?.to_str()?
         if text.trim().starts_with("{") {
             let output = process_json(text)?
