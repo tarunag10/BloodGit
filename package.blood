@@ -1,6 +1,6 @@
 Package {
     name: "blood_git"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "blood_git.main"
     toolchain: "0.0.26"
     caps: [.Stdio]

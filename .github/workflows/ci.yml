@@ -26,4 +26,5 @@ jobs:
       - run: blood build blood_git.main -o app
       - shell: bash
         run: printf '%s\n' '1 2 2 3' | ./app | grep -x accept
+      - run: python3 tests/integration.py
       - run: blood bench

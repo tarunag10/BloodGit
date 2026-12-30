@@ -1,0 +1,68 @@
+[
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 5,
+          "available": 5
+        },
+        {
+          "oid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "kind": "tree",
+          "declared": 2,
+          "available": 2
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 7,
+      "objects": 2
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+          "kind": "blob",
+          "declared": 5,
+          "available": 5
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate object id",
+      "bytes": 0,
+      "objects": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 5,
+          "available": 4
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "length or budget",
+      "bytes": 0,
+      "objects": 0
+    }
+  }
+]
