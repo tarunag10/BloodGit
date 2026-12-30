@@ -1,0 +1,6 @@
+namespace git_desktop
+
+pub fn object_admission(stored: u64, declared: u64, available: u64, limit: u64) -> bool {
+    declared == available && bloodworks.fits(stored, declared, limit)
+}
+
