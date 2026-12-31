@@ -22,7 +22,19 @@
       "ok": true,
       "error": "",
       "bytes": 7,
-      "objects": 2
+      "objects": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 1,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 3,
+      "limit_used_pct": 70,
+      "duplicate_oid_count": 0
     }
   },
   {
@@ -42,7 +54,21 @@
       "ok": false,
       "error": "invalid or duplicate object id",
       "bytes": 0,
-      "objects": 0
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
     }
   },
   {
@@ -62,7 +88,342 @@
       "ok": false,
       "error": "length or budget",
       "bytes": 0,
-      "objects": 0
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 20,
+      "limit": 6,
+      "objects": [
+        {
+          "oid": "0123456789abcdef0123",
+          "kind": "blob",
+          "declared": 3,
+          "available": 3
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 3,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 3,
+      "limit_used_pct": 50,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 32,
+      "limit": 4,
+      "objects": [
+        {
+          "oid": "0123456789abcdef0123456789abcdef",
+          "kind": "commit",
+          "declared": 4,
+          "available": 9
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 4,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 1,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 100,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "delta",
+          "declared": 1,
+          "available": 1
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid object type",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 2,
+          "available": 2
+        },
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 2,
+          "available": 2
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate object id",
+      "bytes": 2,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 8,
+      "limit_used_pct": 20,
+      "duplicate_oid_count": 1
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 0,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "tag",
+          "declared": 0,
+          "available": 0
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 0,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 1
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 11,
+          "available": 11
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "length or budget",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 48,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 1,
+          "available": 1
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "inventory limit or format",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 40,
+      "limit": 10,
+      "objects": [
+        {
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "blob",
+          "declared": 1,
+          "available": 1
+        },
+        {
+          "oid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "kind": "delta",
+          "declared": 1,
+          "available": 1
+        },
+        {
+          "oid": "cccccccccccccccccccccccccccccccccccccccc",
+          "kind": "tree",
+          "declared": 9,
+          "available": 2
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid object type",
+      "bytes": 1,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 2,
+      "rejected_oids": [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 9,
+      "limit_used_pct": 10,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "input": {
+      "oid_length": 64,
+      "limit": 20,
+      "objects": [
+        {
+          "oid": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "kind": "commit",
+          "declared": 6,
+          "available": 6
+        },
+        {
+          "oid": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "kind": "tag",
+          "declared": 4,
+          "available": 7
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 10,
+      "objects": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 1,
+        "tree": 0,
+        "blob": 0,
+        "tag": 1
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 50,
+      "duplicate_oid_count": 0
     }
   }
 ]

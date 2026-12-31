@@ -1,0 +1,141 @@
+namespace git_desktop
+
+pub const MAX_OBJECTS: u64 = 4096
+pub const MAX_INPUT_BYTES: u64 = 1048576
+
+@derive(std.Json)
+pub struct ObjectRecord {
+    pub oid: str
+    pub kind: str
+    pub declared: u64
+    pub available: u64
+}
+
+@derive(std.Json)
+pub struct Request {
+    pub oid_length: u64
+    pub limit: u64
+    pub objects: Vec<ObjectRecord>
+}
+
+@derive(std.Json, Copy)
+pub struct KindCounts {
+    pub commit: u64
+    pub tree: u64
+    pub blob: u64
+    pub tag: u64
+}
+
+@derive(std.Json)
+pub struct Response {
+    pub ok: bool
+    pub error: str
+    pub bytes: u64
+    pub objects: u64
+    pub accepted: u64
+    pub rejected: u64
+    pub rejected_oids: Vec<str>
+    pub kinds: KindCounts
+    pub remaining_limit: u64
+    pub limit_used_pct: u64
+    pub duplicate_oid_count: u64
+}
+
+pub fn empty_kinds() -> KindCounts {
+    KindCounts { commit: 0, tree: 0, blob: 0, tag: 0 }
+}
+
+priv fn bad(message: str) -> Response {
+    Response { ok: false, error: message.clone(), bytes: 0, objects: 0, accepted: 0, rejected: 0, rejected_oids: [], kinds: empty_kinds(), remaining_limit: 0, limit_used_pct: 0, duplicate_oid_count: 0 }
+}
+
+pub fn object_admission(stored: u64, declared: u64, available: u64, limit: u64) -> bool {
+    declared <= available && bloodworks.fits(stored, declared, limit)
+}
+
+priv fn kind_ok(kind: str) -> bool {
+    kind == "blob" || kind == "tree" || kind == "commit" || kind == "tag"
+}
+
+priv fn hex_id(oid: str, length: u64) -> bool {
+    if oid.len() != length { return false }
+    for i in 0..oid.len() {
+        let c = oid.byte(i)
+        if !((c >= 48 && c <= 57) || (c >= 97 && c <= 102)) { return false }
+    }
+    true
+}
+
+priv fn pct_used(bytes: u64, limit: u64) -> u64 {
+    if limit == 0 { return 0 }
+    if bytes >= limit { return 100 }
+    let q = limit / 100
+    let r = limit % 100
+    let pct: u64 = 0
+    for p in 0..=100 {
+        let base = p * q
+        if base > bytes { return pct }
+        let extra = (p * r + 99) / 100
+        if extra > bytes - base { return pct }
+        pct = p
+    }
+    pct
+}
+
+pub fn plan(req: Request) -> Response {
+    if req.objects.len() > MAX_OBJECTS || !(req.oid_length == 20 || req.oid_length == 32 || req.oid_length == 40 || req.oid_length == 64) { return bad("inventory limit or format") }
+    let total: u64 = 0
+    let accepted: u64 = 0
+    let rejected: u64 = 0
+    let duplicates: u64 = 0
+    let kcommit: u64 = 0
+    let ktree: u64 = 0
+    let kblob: u64 = 0
+    let ktag: u64 = 0
+    let seen: Vec<str> = []
+    let rejected_oids: Vec<str> = []
+    let error: str = ""
+    for i in 0..req.objects.len() {
+        let dup = seen.contains(req.objects[i].oid)
+        if dup { duplicates += 1 }
+        let problem: str = ""
+        if !kind_ok(req.objects[i].kind) {
+            problem = "invalid object type"
+        } else if !hex_id(req.objects[i].oid, req.oid_length) || dup {
+            problem = "invalid or duplicate object id"
+        } else if !object_admission(total, req.objects[i].declared, req.objects[i].available, req.limit) {
+            problem = "length or budget"
+        }
+        if problem.is_empty() {
+            seen.push(req.objects[i].oid.clone())
+            total += req.objects[i].declared
+            accepted += 1
+            if req.objects[i].kind == "commit" { kcommit += 1 }
+            if req.objects[i].kind == "tree" { ktree += 1 }
+            if req.objects[i].kind == "blob" { kblob += 1 }
+            if req.objects[i].kind == "tag" { ktag += 1 }
+        } else {
+            rejected += 1
+            rejected_oids.push(req.objects[i].oid.clone())
+            if error.is_empty() { error = problem.clone() }
+        }
+    }
+    let remaining: u64 = 0
+    if req.limit >= total { remaining = req.limit - total }
+    let ok = rejected == 0
+    Response { ok, error, bytes: total, objects: accepted, accepted, rejected, rejected_oids, kinds: KindCounts { commit: kcommit, tree: ktree, blob: kblob, tag: ktag }, remaining_limit: remaining, limit_used_pct: pct_used(total, req.limit), duplicate_oid_count: duplicates }
+}
+
+pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    if text.len() > MAX_INPUT_BYTES { return std.json.encode(bad("input too large")) }
+    let req = std.json.decode<Request>(text)?
+    std.json.encode(plan(req))
+}
+
+pub fn bench_kernel(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    while b.step() {
+        if object_admission(count.black_box() % 2, 2, 2, 3) { count = count.wrapping_add(1) }
+    }
+    count
+}

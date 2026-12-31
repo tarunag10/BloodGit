@@ -1,0 +1,37 @@
+namespace blood_git
+
+test "score bps handles empty and exact" {
+    assert score_bps(0, 0) == 0
+    assert score_bps(10, 9) == 9000
+    assert score_bps(10, 10) == 10000
+    assert score_bps(4, 0) == 0
+}
+
+test "score bps rounds to nearest basis point" {
+    assert score_bps(3, 2) == 6667
+    assert score_bps(100, 95) == 9500
+    assert score_bps(6, 1) == 1667
+    assert score_bps(16, 15) == 9375
+}
+
+test "threshold boundary" {
+    assert threshold_ok(9000) == true
+    assert threshold_ok(9001) == true
+    assert threshold_ok(8999) == false
+}
+
+test "responses_equal compares all fields" {
+    let a = Response { ok: true, error: "", bytes: 7, objects: 2, accepted: 2, rejected: 0, rejected_oids: [], kinds: KindCounts { commit: 0, tree: 1, blob: 1, tag: 0 }, remaining_limit: 3, limit_used_pct: 70, duplicate_oid_count: 0 }
+    let b = Response { ok: true, error: "", bytes: 7, objects: 2, accepted: 2, rejected: 0, rejected_oids: [], kinds: KindCounts { commit: 0, tree: 1, blob: 1, tag: 0 }, remaining_limit: 3, limit_used_pct: 70, duplicate_oid_count: 0 }
+    assert responses_equal(a, b)
+    let c = Response { ok: true, error: "", bytes: 7, objects: 2, accepted: 2, rejected: 0, rejected_oids: [], kinds: KindCounts { commit: 0, tree: 1, blob: 1, tag: 0 }, remaining_limit: 3, limit_used_pct: 71, duplicate_oid_count: 0 }
+    assert !responses_equal(a, c)
+}
+
+test "responses_equal compares rejected ids in order" {
+    let a = Response { ok: false, error: "invalid object type", bytes: 0, objects: 0, accepted: 0, rejected: 1, rejected_oids: ["aaa"], kinds: empty_kinds(), remaining_limit: 0, limit_used_pct: 0, duplicate_oid_count: 0 }
+    let b = Response { ok: false, error: "invalid object type", bytes: 0, objects: 0, accepted: 0, rejected: 1, rejected_oids: ["bbb"], kinds: empty_kinds(), remaining_limit: 0, limit_used_pct: 0, duplicate_oid_count: 0 }
+    assert !responses_equal(a, b)
+    let c = Response { ok: false, error: "invalid object type", bytes: 0, objects: 0, accepted: 0, rejected: 2, rejected_oids: ["aaa", "bbb"], kinds: empty_kinds(), remaining_limit: 0, limit_used_pct: 0, duplicate_oid_count: 0 }
+    assert !responses_equal(a, c)
+}

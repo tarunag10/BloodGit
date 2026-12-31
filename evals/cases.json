@@ -1,0 +1,436 @@
+[
+  {
+    "id": "empty_inventory",
+    "input": "{\"oid_length\":40,\"limit\":8,\"objects\":[]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 8,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "single_sha1_blob",
+    "input": "{\"oid_length\":40,\"limit\":8,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":3,\"available\":3}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 3,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 5,
+      "limit_used_pct": 37,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "single_sha256_commit",
+    "input": "{\"oid_length\":64,\"limit\":4,\"objects\":[{\"oid\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"kind\":\"commit\",\"declared\":4,\"available\":6}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 4,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 1,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 100,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "short_sha1_blob",
+    "input": "{\"oid_length\":20,\"limit\":5,\"objects\":[{\"oid\":\"0123456789abcdef0123\",\"kind\":\"blob\",\"declared\":5,\"available\":5}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 5,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 100,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "short_sha256_tag",
+    "input": "{\"oid_length\":32,\"limit\":10,\"objects\":[{\"oid\":\"0123456789abcdef0123456789abcdef\",\"kind\":\"tag\",\"declared\":2,\"available\":2}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 2,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 1
+      },
+      "remaining_limit": 8,
+      "limit_used_pct": 20,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "all_four_kinds",
+    "input": "{\"oid_length\":40,\"limit\":20,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"commit\",\"declared\":3,\"available\":3},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"tree\",\"declared\":4,\"available\":4},{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"9999999999999999999999999999999999999999\",\"kind\":\"tag\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 13,
+      "objects": 4,
+      "accepted": 4,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 1,
+        "tree": 1,
+        "blob": 1,
+        "tag": 1
+      },
+      "remaining_limit": 7,
+      "limit_used_pct": 65,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "declared_below_available",
+    "input": "{\"oid_length\":40,\"limit\":20,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":6,\"available\":12}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 6,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 14,
+      "limit_used_pct": 30,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "zero_declared_blob",
+    "input": "{\"oid_length\":40,\"limit\":0,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":0,\"available\":0}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 0,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "unknown_kind_rejected",
+    "input": "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"delta\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": false,
+      "error": "invalid object type",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "uppercase_hex_rejected",
+    "input": "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"blob\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate object id",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "oid_wrong_length_rejected",
+    "input": "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"0123456789abcdef0123456789abcdef\",\"kind\":\"blob\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate object id",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "0123456789abcdef0123456789abcdef"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 10,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "declared_above_available",
+    "input": "{\"oid_length\":40,\"limit\":20,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":7,\"available\":6}]}",
+    "expected": {
+      "ok": false,
+      "error": "length or budget",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 20,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "over_limit_budget",
+    "input": "{\"oid_length\":40,\"limit\":5,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":6,\"available\":6}]}",
+    "expected": {
+      "ok": false,
+      "error": "length or budget",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 5,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "bad_oid_length_format",
+    "input": "{\"oid_length\":44,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": false,
+      "error": "inventory limit or format",
+      "bytes": 0,
+      "objects": 0,
+      "accepted": 0,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 0,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "duplicate_oid_partial",
+    "input": "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":2,\"available\":2},{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":2,\"available\":2}]}",
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate object id",
+      "bytes": 2,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 1,
+      "rejected_oids": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 8,
+      "limit_used_pct": 20,
+      "duplicate_oid_count": 1
+    }
+  },
+  {
+    "id": "mixed_rejections",
+    "input": "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":1,\"available\":1},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"delta\",\"declared\":1,\"available\":1},{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\",\"kind\":\"tree\",\"declared\":9,\"available\":2},{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": false,
+      "error": "invalid object type",
+      "bytes": 1,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 3,
+      "rejected_oids": [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "cccccccccccccccccccccccccccccccccccccccc",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 9,
+      "limit_used_pct": 10,
+      "duplicate_oid_count": 1
+    }
+  },
+  {
+    "id": "exact_limit_usage",
+    "input": "{\"oid_length\":40,\"limit\":6,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"tree\",\"declared\":6,\"available\":6}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 6,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 1,
+        "blob": 0,
+        "tag": 0
+      },
+      "remaining_limit": 0,
+      "limit_used_pct": 100,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "limit_pct_rounding",
+    "input": "{\"oid_length\":40,\"limit\":3,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":2,\"available\":2}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 2,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 1,
+      "limit_used_pct": 66,
+      "duplicate_oid_count": 0
+    }
+  },
+  {
+    "id": "limit_pct_third",
+    "input": "{\"oid_length\":40,\"limit\":3,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":1,\"available\":1}]}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "bytes": 1,
+      "objects": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejected_oids": [],
+      "kinds": {
+        "commit": 0,
+        "tree": 0,
+        "blob": 1,
+        "tag": 0
+      },
+      "remaining_limit": 2,
+      "limit_used_pct": 33,
+      "duplicate_oid_count": 0
+    }
+  }
+]

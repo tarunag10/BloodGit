@@ -1,19 +1,94 @@
 namespace git_desktop
 
+priv const SAMPLE: str = "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"tree\",\"declared\":2,\"available\":2}]}"
+
 @derive(Eq)
-enum Msg { Edit(str), Analyze, Clear }
+enum Msg { Edit(str), Analyze, LoadSample, Clear }
+
+struct Summary {
+    status: str
+    accepted_line: str
+    rejected_line: str
+    bytes_line: str
+    objects_line: str
+    remaining_line: str
+    kinds_line: str
+    oids_line: str
+}
 
 struct State {
-    input: str = "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"tree\",\"declared\":2,\"available\":2}]}"
-    result: str = "Ready"
+    input: str = SAMPLE
+    status: str = "Ready"
+    accepted_line: str = "Accepted: -"
+    rejected_line: str = "Rejected: -"
+    bytes_line: str = "Total bytes: -"
+    objects_line: str = "Objects: -"
+    remaining_line: str = "Remaining limit: -"
+    kinds_line: str = "Kinds: -"
+    oids_line: str = "Rejected oids: -"
+}
+
+fn empty_summary() -> Summary {
+    Summary { status: "Ready", accepted_line: "Accepted: -", rejected_line: "Rejected: -", bytes_line: "Total bytes: -", objects_line: "Objects: -", remaining_line: "Remaining limit: -", kinds_line: "Kinds: -", oids_line: "Rejected oids: -" }
+}
+
+fn analyze_summary(input: str) -> Summary {
+    let out = empty_summary()
+    if input.len() > MAX_INPUT_BYTES {
+        out.status = "Input exceeds 1 MiB"
+        return out
+    }
+    let encoded = process_json(input) ?? ""
+    let r = std.json.decode<Response>(encoded) catch {
+        std.json.Bad { .. } => {
+            out.status = "Invalid JSON"
+            return out
+        }
+    }
+    if !r.ok {
+        out.status = r.error.clone()
+        return out
+    }
+    out.status = "Validation complete: ${r.accepted} accepted, ${r.rejected} rejected"
+    out.accepted_line = "Accepted: ${r.accepted}"
+    out.rejected_line = "Rejected: ${r.rejected}"
+    out.bytes_line = "Total bytes: ${r.bytes}"
+    out.objects_line = "Objects: ${r.objects}"
+    out.remaining_line = "Remaining limit: ${r.remaining_limit} (${r.limit_used_pct}% used)"
+    out.kinds_line = "Kinds: commit ${r.kinds.commit} | tree ${r.kinds.tree} | blob ${r.kinds.blob} | tag ${r.kinds.tag}"
+    if r.rejected_oids.len() > 0 {
+        out.oids_line = "Rejected oids: ${std.text.join(r.rejected_oids, ", ")}"
+    }
+    out
 }
 
 fn analyze(input: str) -> str {
-    if input.len() > 1048576 { return "Input exceeds 1 MiB" }
-    let encoded = process_json(input) ?? ""
-    let result = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return "Invalid JSON" }
-    if !result.ok { return result.error.clone() }
-    "Objects: ${result.objects} | Bytes: ${result.bytes}"
+    let r = analyze_summary(input)
+    if !r.status.starts_with("Validation complete") { return r.status.clone() }
+    "${r.status} | ${r.accepted_line} | ${r.rejected_line} | ${r.bytes_line} | ${r.objects_line} | ${r.remaining_line} | ${r.kinds_line} | ${r.oids_line}"
+}
+
+fn reset_state(mut s: State) {
+    let base = empty_summary()
+    s.status = base.status
+    s.accepted_line = base.accepted_line
+    s.rejected_line = base.rejected_line
+    s.bytes_line = base.bytes_line
+    s.objects_line = base.objects_line
+    s.remaining_line = base.remaining_line
+    s.kinds_line = base.kinds_line
+    s.oids_line = base.oids_line
+}
+
+fn apply_summary(mut s: State, move r: Summary) {
+    s.status = r.status
+    s.accepted_line = r.accepted_line
+    s.rejected_line = r.rejected_line
+    s.bytes_line = r.bytes_line
+    s.objects_line = r.objects_line
+    s.remaining_line = r.remaining_line
+    s.kinds_line = r.kinds_line
+    s.oids_line = r.oids_line
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -23,30 +98,52 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let result_style = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(16.0), radius: 10.0 })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "BloodGit", title)
-        v.label("Git object metadata validation")
+        v.label("Validate supplied Git object metadata: sha-1/sha-256 id syntax, object kind, payload length and total budget. No repository reads.")
         v.field("input", "Object inventory JSON", s.input, ui.FieldSpec { h: .Fixed(42.0) }) { move value => .Edit(move value) }
         v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("analyze", "Validate objects", .Analyze)
+            v.button("analyze", "Analyze", .Analyze)
+            v.button("sample", "Load sample", .LoadSample)
             v.button("clear", "Clear", .Clear)
         }
         v.col("result", ui.Box { style: result_style, gap: 8.0 }) { mut v =>
             v.label("Summary")
-            v.label(s.result)
+            v.label(s.accepted_line)
+            v.label(s.rejected_line)
+            v.label(s.bytes_line)
+            v.label(s.objects_line)
+            v.label(s.remaining_line)
+            v.label(s.kinds_line)
+            v.label(s.oids_line)
+            v.label(s.status)
         }
     }
 }
 
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Edit(value) => { s.input = value.clone(); s.result = "Ready" }
-        .Analyze => s.result = analyze(s.input)
-        .Clear => { s.input = ""; s.result = "Ready" }
+        .Edit(value) => {
+            s.input = value.clone()
+            reset_state(mut s)
+        }
+        .Analyze => {
+            let r = analyze_summary(s.input)
+            apply_summary(mut s, r)
+        }
+        .LoadSample => {
+            s.input = SAMPLE.clone()
+            reset_state(mut s)
+            s.status = "Sample loaded"
+        }
+        .Clear => {
+            s.input = ""
+            reset_state(mut s)
+        }
     }
     move cmds
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } { ui.run("BloodGit", 720.0, 340.0, State {}, draw, on) }
+    provide { ui.WindowHost } { ui.run("BloodGit", 720.0, 520.0, State {}, draw, on) }
 }
 
 pub fn bench_desktop_action(mut b: std.perf.Bencher) -> u64 {

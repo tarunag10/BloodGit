@@ -1,10 +1,38 @@
 namespace blood_git
 
+priv fn tiny_oid(value: u64, length: u64) -> str {
+    let s: str = ""
+    std.text.push_hex_u64(mut s, value, length)
+    s
+}
+
+priv fn batch(count: u64) -> Request {
+    let objs: Vec<ObjectRecord> = []
+    let i: u64 = 0
+    while i < count {
+        objs.push(ObjectRecord { oid: tiny_oid(i, 20), kind: "blob", declared: 1, available: 1 })
+        i += 1
+    }
+    Request { oid_length: 20, limit: count + 8, objects: objs }
+}
+
 test "JSON workflow case 1" {
     let encoded = process_json("{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"tree\",\"declared\":2,\"available\":2}]}")?
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == true
     assert result.error == ""
+    assert result.bytes == 7
+    assert result.objects == 2
+    assert result.accepted == 2
+    assert result.rejected == 0
+    assert result.rejected_oids.len() == 0
+    assert result.kinds.blob == 1
+    assert result.kinds.tree == 1
+    assert result.kinds.commit == 0
+    assert result.kinds.tag == 0
+    assert result.remaining_limit == 3
+    assert result.limit_used_pct == 70
+    assert result.duplicate_oid_count == 0
 }
 
 test "JSON workflow case 2" {
@@ -12,6 +40,12 @@ test "JSON workflow case 2" {
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == false
     assert result.error == "invalid or duplicate object id"
+    assert result.bytes == 0
+    assert result.objects == 0
+    assert result.accepted == 0
+    assert result.rejected == 1
+    assert result.rejected_oids.len() == 1
+    assert result.limit_used_pct == 0
 }
 
 test "JSON workflow case 3" {
@@ -19,4 +53,147 @@ test "JSON workflow case 3" {
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == false
     assert result.error == "length or budget"
+    assert result.bytes == 0
+    assert result.objects == 0
+    assert result.rejected == 1
+}
+
+test "sha1 object id accepted" {
+    let req = Request { oid_length: 20, limit: 5, objects: [ObjectRecord { oid: "0123456789abcdef0123", kind: "blob", declared: 3, available: 3 }] }
+    let result = plan(req)
+    assert result.ok == true
+    assert result.error == ""
+    assert result.bytes == 3
+    assert result.objects == 1
+    assert result.accepted == 1
+    assert result.kinds.blob == 1
+    assert result.remaining_limit == 2
+    assert result.limit_used_pct == 60
+}
+
+test "sha256 object id accepted" {
+    let req = Request { oid_length: 32, limit: 4, objects: [ObjectRecord { oid: "0123456789abcdef0123456789abcdef", kind: "commit", declared: 4, available: 9 }] }
+    let result = plan(req)
+    assert result.ok == true
+    assert result.bytes == 4
+    assert result.accepted == 1
+    assert result.kinds.commit == 1
+    assert result.remaining_limit == 0
+    assert result.limit_used_pct == 100
+}
+
+test "wrong object id length rejected" {
+    let short = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "0123456789abcdef0123", kind: "blob", declared: 1, available: 1 }] }
+    let result = plan(short)
+    assert result.ok == false
+    assert result.error == "invalid or duplicate object id"
+    assert result.rejected == 1
+    assert result.accepted == 0
+    let bad_length = Request { oid_length: 48, limit: 10, objects: [ObjectRecord { oid: "0123456789abcdef0123", kind: "blob", declared: 1, available: 1 }] }
+    let refused = plan(bad_length)
+    assert refused.ok == false
+    assert refused.error == "inventory limit or format"
+    assert refused.accepted == 0
+}
+
+test "non lowercase hex object id rejected" {
+    let upper = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", kind: "blob", declared: 1, available: 1 }] }
+    assert plan(upper).error == "invalid or duplicate object id"
+    let junk = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "gggggggggggggggggggggggggggggggggggggggg", kind: "blob", declared: 1, available: 1 }] }
+    assert plan(junk).error == "invalid or duplicate object id"
+}
+
+test "unknown object kind rejected" {
+    let req = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "delta", declared: 1, available: 1 }] }
+    let result = plan(req)
+    assert result.ok == false
+    assert result.error == "invalid object type"
+    assert result.rejected == 1
+    assert result.rejected_oids.len() == 1
+}
+
+test "declared zero accepted" {
+    let req = Request { oid_length: 40, limit: 0, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "tag", declared: 0, available: 0 }] }
+    let result = plan(req)
+    assert result.ok == true
+    assert result.bytes == 0
+    assert result.accepted == 1
+    assert result.kinds.tag == 1
+    assert result.remaining_limit == 0
+    assert result.limit_used_pct == 0
+}
+
+test "limit overflow rejected" {
+    let req = Request { oid_length: 40, limit: std.u64.MAX, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 9223372036854775808, available: 9223372036854775808 }, ObjectRecord { oid: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", kind: "blob", declared: 9223372036854775808, available: 9223372036854775808 }] }
+    let result = plan(req)
+    assert result.ok == false
+    assert result.error == "length or budget"
+    assert result.accepted == 1
+    assert result.rejected == 1
+    assert result.bytes == 9223372036854775808
+    assert result.remaining_limit == 9223372036854775807
+}
+
+test "object count limit enforced" {
+    let ok = plan(batch(4096))
+    assert ok.ok == true
+    assert ok.accepted == 4096
+    assert ok.bytes == 4096
+    assert ok.kinds.blob == 4096
+    let too_many = plan(batch(4097))
+    assert too_many.ok == false
+    assert too_many.error == "inventory limit or format"
+    assert too_many.accepted == 0
+    assert too_many.rejected == 0
+}
+
+test "duplicate object id reported" {
+    let req = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 2, available: 2 }, ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 2, available: 2 }] }
+    let result = plan(req)
+    assert result.ok == false
+    assert result.error == "invalid or duplicate object id"
+    assert result.accepted == 1
+    assert result.rejected == 1
+    assert result.rejected_oids.len() == 1
+    assert result.duplicate_oid_count == 1
+    assert result.bytes == 2
+    assert result.objects == 1
+}
+
+test "deterministic output" {
+    let input = "{\"oid_length\":40,\"limit\":10,\"objects\":[{\"oid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"blob\",\"declared\":5,\"available\":5},{\"oid\":\"cc163842cc163842cc163842cc163842cc163842\",\"kind\":\"commit\",\"declared\":2,\"available\":3}]}"
+    let first = process_json(input)?
+    let second = process_json(input)?
+    assert first == second
+    let decoded = std.json.decode<Response>(first)?
+    assert decoded.kinds.commit == 1
+    assert decoded.kinds.blob == 1
+    assert decoded.bytes == 7
+}
+
+test "remaining limit and percentage math" {
+    let two = Request { oid_length: 40, limit: 3, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 2, available: 2 }] }
+    let part = plan(two)
+    assert part.remaining_limit == 1
+    assert part.limit_used_pct == 66
+    let one = Request { oid_length: 40, limit: 3, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 1, available: 1 }] }
+    assert plan(one).limit_used_pct == 33
+    let zero = Request { oid_length: 40, limit: 0, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 0, available: 0 }] }
+    assert plan(zero).limit_used_pct == 0
+}
+
+test "rejected ids keep input order" {
+    let req = Request { oid_length: 40, limit: 10, objects: [ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 1, available: 1 }, ObjectRecord { oid: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", kind: "delta", declared: 1, available: 1 }, ObjectRecord { oid: "cccccccccccccccccccccccccccccccccccccccc", kind: "tree", declared: 9, available: 2 }, ObjectRecord { oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "blob", declared: 1, available: 1 }] }
+    let result = plan(req)
+    assert result.ok == false
+    assert result.error == "invalid object type"
+    assert result.accepted == 1
+    assert result.rejected == 3
+    assert result.rejected_oids.len() == 3
+    assert result.rejected_oids[0] == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    assert result.rejected_oids[1] == "cccccccccccccccccccccccccccccccccccccccc"
+    assert result.rejected_oids[2] == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    assert result.duplicate_oid_count == 1
+    assert result.bytes == 1
+    assert result.kinds.blob == 1
 }

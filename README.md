@@ -1,39 +1,113 @@
 # BloodGit
 
-**Experimental v0.2 JSON CLI; not a finished desktop application.** Git ingestion admission contract, checks declared payload length and total bounded size. Does not validate object hashes or Git packfiles.
+Status: **complete v1.0.0**. Native Blood JSON CLI and desktop app that validate supplied Git object inventory metadata: object id syntax, object kind, declared payload length and total bounded size. BloodGit is an **admission contract** only — it performs **no repository reads or writes**, does **not** verify cryptographic hashes and does **not** parse Git packfiles.
 
-Consumes BloodWorks 0.1.1 at immutable revision `1530f09bf38057655e7bdf5b6d4a698cc35c6191`. [BloodWorks](https://github.com/tarunag10/BloodWorks).
+Built on [BloodWorks](https://github.com/tarunag10/BloodWorks) 0.1.1 (`1530f09bf38057655e7bdf5b6d4a698cc35c6191`) and the upstream Blood `git` package, pinned to Blood toolchain `0.0.28`.
 
-## Run native CLI
+## Capabilities
 
-Requires Blood 0.0.26, Clang 16+ and Git. Run `blood pkg lock`, `blood pkg fetch`, `blood check`, `blood lint`, `blood test --engine native`, `blood build blood_git.main -o app`, then `printf '1 2 2 3\n' | ./app`. The legacy command accepts four unsigned decimal fields separated by spaces. The v0.2 command accepts a JSON object on stdin, returning a structured JSON result. Malformed input exits 2. Domain rejection returns an object with ok=false. This command is a small deterministic kernel interface, not a GUI.
+- Validate a JSON object inventory on stdin, return a structured JSON admission result on stdout.
+- Check `oid_length` (20, 32, 40 or 64 hex characters), lowercase hex object ids of exactly that length, and the `commit` / `tree` / `blob` / `tag` allowlist.
+- Check `declared <= available` per object and that the total accepted bytes fit inside `limit` without unsigned overflow.
+- Admit up to 4096 objects, accept inputs up to 1 MiB, and report per-request counters: `accepted`, `rejected`, `rejected_oids`, per-kind `kinds`, `remaining_limit`, `limit_used_pct` and `duplicate_oid_count`.
+- Native desktop app that edits, validates, loads a sample, clears and summarizes an inventory.
+- Deterministic, dependency-light tests, held-out evals and benchmarks.
 
-## Structured workflow
+## JSON contract
 
-Validates a supplied Git object inventory with strict SHA-1/SHA-256 identifier syntax, type allowlist, duplicate detection and payload length and budget checks. No repository reads or writes; no cryptographic verification of supplied OIDs.
+Request:
 
-```sh
-./app < tests/example.json
+```json
+{
+  "oid_length": 40,
+  "limit": 10,
+  "objects": [
+    {"oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "kind": "blob", "declared": 5, "available": 5},
+    {"oid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "kind": "tree", "declared": 2, "available": 2}
+  ]
+}
 ```
 
-Input and expected response examples are in `tests/cases.json`. The CLI is read-only and does not execute external applications. The maximum input size is 1 MiB. Verify the full JSON output and malformed input handling with `python3 tests/integration.py` after building.
+Response (`ok`, `error`, `bytes`, `objects` keep their original meaning; the rest is additive):
 
-## Contract
+```json
+{"ok":true,"error":"","bytes":7,"objects":2,"accepted":2,"rejected":0,"rejected_oids":[],"kinds":{"commit":0,"tree":1,"blob":1,"tag":0},"remaining_limit":3,"limit_used_pct":70,"duplicate_oid_count":0}
+```
 
-`object_admission(stored: u64, declared: u64, available: u64, limit: u64) -> bool`
+- `bytes` — sum of the accepted `declared` lengths (overflow-safe via `bloodworks.fits`).
+- `objects` — count of accepted objects (equals `accepted`).
+- `rejected` / `rejected_oids` — rejected object count and the rejected ids in input order.
+- `kinds` — accepted object counts per kind (`commit`, `tree`, `blob`, `tag`).
+- `remaining_limit` — `limit - bytes` (saturating at 0).
+- `limit_used_pct` — `floor(bytes * 100 / limit)`, 0 when `limit` is 0.
+- `duplicate_oid_count` — number of objects whose id was already accepted earlier in the input.
 
-## Benchmarks
+Partial admission example (one valid object, one unknown kind):
 
-Run `blood bench` on the same pinned toolchain and hardware for repeated results. No measured results have been claimed before CI verification.
+```json
+{"ok":false,"error":"invalid object type","bytes":1,"objects":1,"accepted":1,"rejected":1,"rejected_oids":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],"kinds":{"commit":0,"tree":0,"blob":1,"tag":0},"remaining_limit":9,"limit_used_pct":10,"duplicate_oid_count":0}
+```
 
-## Remaining work
+### Validation rules and limits
 
-Read-only local Git adapter, object decoding, graph and diff UI, worktrees and commit review.
+Request-level rejections return a response with every counter at 0 and one of these errors:
 
-The compiler is pre-alpha. Use reviewed mature external components for security-sensitive networking, credentials and native sandboxing.
+- `inventory limit or format` — more than 4096 objects, or `oid_length` not in {20, 32, 40, 64}.
+- `input too large` — input text over 1 MiB (1048576 bytes).
 
-## Native tracked file list (v0.3)
+Per-object rejections are collected; `ok` is `true` only when `rejected == 0`. The first problem encountered is reported in `error`:
 
-`./app tracked /path/to/repo` uses the upstream Blood Git package to read the actual local Git index without shelling out to Git. Output includes tracked paths only. This command is read-only; status, history, and worktree mutations remain separate projects.
+- `invalid object type` — `kind` not in {commit, tree, blob, tag}.
+- `invalid or duplicate object id` — id is not exactly `oid_length` characters of lowercase hex (`0-9a-f`), or the id was already accepted.
+- `length or budget` — `declared > available`, or `declared` does not fit the remaining `limit`.
 
-The upstream Git package includes diff and walk FFI dependencies. The manifest explicitly grants the required upstream callback names; this CLI does not expose an arbitrary callback or command execution interface.
+Example fixtures live in `examples/valid.json` and `examples/invalid.json`; expected outputs are in `tests/cases.json`.
+
+## Commands
+
+Requires Blood `0.0.28`, Clang 16+ and Git.
+
+```sh
+blood pkg lock
+blood pkg fetch
+blood check
+blood lint
+blood test
+blood test --engine native
+blood build blood_git.main -o app
+./app < examples/valid.json
+python3 tests/integration.py
+python3 tests/host_integration.py
+python3 evals/run.py
+blood bench
+```
+
+- `./app` reads JSON from stdin and writes JSON to stdout: exit 0 on a structured result (including `ok: false`), exit 2 on malformed input or unparsable numbers, exit 1 on I/O errors.
+- `./app tracked /path/to/repo` reads the real local Git index through the upstream `git` package (read-only, paths only) and never shells out to Git.
+- The legacy four-field form `printf '1 2 2 3\n' | ./app` prints `accept` or `reject`; it is kept for the original contract tests.
+
+## Desktop
+
+`desktop/` is a separate Blood package (`git_desktop`) with a UI host that mirrors the domain kernel in `desktop/kernel.blood`. It shows a header, a description, an editable inventory input, **Analyze** / **Load sample** / **Clear** buttons and a summary panel (accepted, rejected, total bytes, objects, remaining limit, kinds, rejected ids, status line).
+
+```sh
+cd desktop
+blood pkg lock && blood check && blood lint && blood test && blood test --engine native
+blood build git_desktop.main -o desktop-app
+blood bench
+./desktop-app
+```
+
+Native UI host dependencies: https://github.com/anomalyco/blood/tree/v0.0.28/pkg/ui. No GPU/session testing, installer or rendering-latency claim is made; `bench_desktop_action` measures only the in-memory analysis path.
+
+## Architecture
+
+See `docs/ARCHITECTURE.md`. In short: `workflow.blood` holds the pure domain records and `plan`/`process_json`; `engine.blood` holds the `object_admission` budget kernel; `main.blood` is the stdio CLI; `tracked.blood` is the read-only Git index adapter; `desktop/` mirrors the same domain for the UI host; `evals/` scores `process_json` against held-out cases.
+
+## Limits and honest limitations
+
+- No cryptographic verification of supplied object ids, no object decoding, no packfile or fsck logic.
+- No repository writes, no commit/status/diff/worktree operations beyond the read-only tracked-path listing.
+- Duplicate ids are rejected, not deduplicated; rejection is recorded per object without repairing the input.
+- The Blood compiler is pre-alpha. Use reviewed mature external components for security-sensitive networking, credentials and native sandboxing.
+- `limit` is a caller-supplied admission budget, not a measured allocation.
